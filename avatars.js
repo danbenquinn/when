@@ -7,7 +7,7 @@
     { id: 'porcupine', name: 'Porcupine', color: '#d9a066', svg:
       '<path d="M-44 22 Q-50 -30 0 -34 Q44 -34 46 10 Q48 26 30 26 L-34 26 Q-44 26 -44 22Z"/>' +
       '<path d="M-38 -10 L-54 -24 M-30 -22 L-40 -42 M-16 -30 L-20 -52 M0 -34 L2 -56 M16 -32 L22 -52 M30 -26 L42 -44 M-44 6 L-60 0"/>' +
-      dot(22, -6) + '<circle cx="47" cy="6" r="3.5" fill="currentColor" stroke="none"/>' +
+      dot(22, -6) +
       '<path d="M24 10 Q32 16 40 12"/><path d="M-22 26 L-22 34 M18 26 L18 34"/>' },
     { id: 'snowman', name: 'Snowman', color: '#dfeaf7', svg:
       '<circle cx="0" cy="18" r="30"/><circle cx="0" cy="-26" r="20"/>' +
@@ -35,7 +35,7 @@
     { id: 'banana', name: 'Banana', color: '#f7d84a', svg:
       '<path d="M-38 -34 Q-60 24 -6 44 Q34 56 56 20 Q46 12 36 16 Q10 26 -6 12 Q-20 0 -20 -32 Z"/>' +
       '<path d="M-38 -34 L-38 -46 L-26 -46 L-20 -32"/><path d="M56 20 L60 22"/>' +
-      dot(-34, 6) + dot(-20, 18) + '<path d="M-36 20 Q-30 30 -18 30"/>' },
+      dot(-7, 28) + dot(8, 28) + '<path d="M-5 35 Q1 40 7 35"/>' },
     { id: 'duck', name: 'Duck', color: '#9ad3c2', svg:
       '<path d="M-30 12 Q-34 42 -2 44 L24 44 Q46 42 48 18 Q50 6 56 2 Q42 2 34 10 Q28 14 16 12 L-10 12"/>' +
       '<circle cx="-14" cy="-16" r="22"/>' +

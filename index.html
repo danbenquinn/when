@@ -82,6 +82,7 @@
   .pm .err.on { opacity:1; }
   .pm .stem { width:2px; background:rgba(244,239,230,.5); }
   .pm .dot { width:26px; height:26px; border-radius:50%; border:3px solid var(--bg); margin-bottom:-13px; }
+  .pm:not(.fall) { visibility:hidden; }
   .pm.fall { animation:fall .45s cubic-bezier(.3,1.4,.6,1) both; }
   @keyframes fall { from { transform:translate(-50%, -700px); opacity:0; } to { transform:translate(-50%, 0); opacity:1; } }
   #truth { position:absolute; top:-29px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; }
@@ -196,7 +197,7 @@ const MONTHS_LONG = ['January','February','March','April','May','June','July','A
 const yrs = n => n + (n === 1 ? ' year' : ' years');
 const $ = id => document.getElementById(id);
 const AV = id => AVATARS.find(a => a.id === id);
-const GUESS_SEC = 20, NEXT_SEC = 10;
+const GUESS_SEC = 30, NEXT_SEC = 10;
 const LOG_NAME = 'when-log.json';
 
 /* ---------- stage scaling + full screen ---------- */
@@ -445,7 +446,6 @@ function startGuess() {
   $('hurry').classList.remove('on'); $('tsec').textContent = GUESS_SEC + 's'; setSand(1);
   $('stream').style.display = 'none';
   renderInRow(); show('play');
-  if (!G.everStarted) { G.everStarted = true; setPaused(true); }   // the first photo waits for the leader's play
   broadcast();
   runTimer();
 }
@@ -477,14 +477,17 @@ function endGuess() {
   $('photo').classList.add('dim'); $('cap').style.opacity = 0; $('timer').style.display = 'none'; $('inrow').style.display = 'none'; $('hurry').classList.remove('on');
   $('reveal').style.display = ''; $('nextmsg').classList.remove('on');
   drawTimeline(rows, truth, ph);
-  SFX.whoosh();
+  const HOLD = 2000;                                   // an empty timeline for 2 s, for suspense
   const n = rows.length, stagger = n > 1 ? 550 / (n - 1) : 0;
-  document.querySelectorAll('.pm').forEach((el, i) => { el.style.animationDelay = (i * stagger) + 'ms'; el.classList.add('fall'); later(SFX.plop, i * stagger + 380); });
-  later(() => { const t = $('truth'); t.style.visibility = 'visible'; t.classList.add('fall'); }, 2000);
-  later(() => { SFX.chime(); document.querySelectorAll('.pm .err').forEach(e => e.classList.add('on')); }, 2450);
+  later(() => {
+    SFX.whoosh();
+    document.querySelectorAll('.pm').forEach((el, i) => { el.style.animationDelay = (i * stagger) + 'ms'; el.classList.add('fall'); later(SFX.plop, i * stagger + 380); });
+  }, HOLD);
+  later(() => { const t = $('truth'); t.style.visibility = 'visible'; t.classList.add('fall'); }, HOLD + 2000);
+  later(() => { SFX.chime(); document.querySelectorAll('.pm .err').forEach(e => e.classList.add('on')); }, HOLD + 2450);
   const lastInRound = G.p === 2, lastOfAll = lastInRound && G.r === 2;
   const what = lastOfAll ? 'Final results in ' : lastInRound ? 'Leaderboard in ' : 'Next photo will show in ';
-  countdownTo($('nextmsg'), what, 2500 + NEXT_SEC * 1000);
+  countdownTo($('nextmsg'), what, HOLD + 2500 + NEXT_SEC * 1000);
 }
 function countdownTo(el, what, totalMs) { G.cd = { el, what, end: gnow() + totalMs }; }
 function drawTimeline(rows, truth, ph) {

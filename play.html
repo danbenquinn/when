@@ -13,7 +13,7 @@
   .serif { font-family:"Iowan Old Style", Palatino, Georgia, serif; }
   #me { display:flex; align-items:center; gap:10px; padding:14px 18px; font-size:17px; color:var(--dim); min-height:58px; }
   #me .av { width:34px; height:34px; }
-  main { flex:1; display:flex; flex-direction:column; justify-content:center; padding:0 22px 40px; }
+  main { flex:1; min-width:0; overflow-x:hidden; display:flex; flex-direction:column; justify-content:center; padding:0 22px 40px; }
   .panel { display:none; } .panel.on { display:block; }
   h1 { font-size:30px; font-weight:400; font-style:italic; text-align:center; margin:0 0 26px; }
   .msg { text-align:center; font-size:24px; color:var(--ink); }
@@ -21,8 +21,9 @@
   input[type=text] { width:100%; font:inherit; font-size:22px; padding:14px 16px; border-radius:12px; border:2px solid #343a44; background:#161a21; color:var(--ink); outline:none; }
   input[type=text]:focus { border-color:var(--ink); }
   .lab { font-size:16px; color:var(--dim); margin:22px 0 10px; }
-  #avgrid { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
-  #avgrid button { aspect-ratio:1; border-radius:16px; border:2px solid #2a2f37; background:#161a21; padding:8px; }
+  #avgrid { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; width:100%; }
+  #avgrid button { position:relative; min-width:0; width:100%; padding:0 0 100%; height:0; border-radius:16px; border:2px solid #2a2f37; background:#161a21; overflow:hidden; }
+  #avgrid button svg { position:absolute; inset:8px; width:calc(100% - 16px); height:calc(100% - 16px); }
   #avgrid button.sel { border-color:var(--ink); background:#222833; }
   #avgrid button:disabled { opacity:.18; }
   .avatar { width:100%; height:100%; display:block; }
@@ -198,8 +199,7 @@ function render() {
       if (!$('p-guess').classList.contains('on')) panel('p-guess');
       return;
     }
-    case 'reveal': case 'board': return wait('Waiting for next photo', '', lead ? 'Next' : null, 'next');
-    case 'round': return wait('Waiting for next photo');
+    case 'reveal': case 'board': case 'round': return wait('Waiting for next photo');
     case 'drum': return wait('…');
     case 'final': return wait('Thanks for playing!');
   }
