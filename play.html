@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0e1116">
+<title>When: You Think About It</title>
+<style>
+  :root { --bg:#0e1116; --ink:#f4efe6; --dim:#8c8f96; --red:#d94848; --green:#3fae6a; --gold:#e8c46a; --av-bg:#0e1116; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:-apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  body { display:flex; flex-direction:column; min-height:100dvh; }
+  .serif { font-family:"Iowan Old Style", Palatino, Georgia, serif; }
+  #me { display:flex; align-items:center; gap:10px; padding:14px 18px; font-size:17px; color:var(--dim); min-height:58px; }
+  #me .av { width:34px; height:34px; }
+  main { flex:1; display:flex; flex-direction:column; justify-content:center; padding:0 22px 40px; }
+  .panel { display:none; } .panel.on { display:block; }
+  h1 { font-size:30px; font-weight:400; font-style:italic; text-align:center; margin:0 0 26px; }
+  .msg { text-align:center; font-size:24px; color:var(--ink); }
+  .msg.sub { color:var(--dim); font-size:18px; margin-top:10px; }
+  input[type=text] { width:100%; font:inherit; font-size:22px; padding:14px 16px; border-radius:12px; border:2px solid #343a44; background:#161a21; color:var(--ink); outline:none; }
+  input[type=text]:focus { border-color:var(--ink); }
+  .lab { font-size:16px; color:var(--dim); margin:22px 0 10px; }
+  #avgrid { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
+  #avgrid button { aspect-ratio:1; border-radius:16px; border:2px solid #2a2f37; background:#161a21; padding:8px; }
+  #avgrid button.sel { border-color:var(--ink); background:#222833; }
+  #avgrid button:disabled { opacity:.18; }
+  .avatar { width:100%; height:100%; display:block; }
+  .btn { display:block; width:100%; margin-top:26px; font:inherit; font-size:22px; padding:16px; border-radius:14px; border:none; background:var(--ink); color:var(--bg); font-weight:500; }
+  .btn:disabled { opacity:.3; }
+  .btn.green { background:var(--green); color:#fff; }
+  .btn.ghost { background:transparent; color:var(--ink); border:2px solid var(--ink); }
+  .err { color:var(--gold); text-align:center; min-height:22px; margin-top:12px; font-size:16px; }
+  .q { font-size:22px; text-align:center; margin-bottom:22px; }
+  #wheels { display:flex; gap:14px; justify-content:center; position:relative; }
+  .wheel { position:relative; height:280px; overflow-y:scroll; scroll-snap-type:y mandatory; scrollbar-width:none; -webkit-overflow-scrolling:touch;
+           border-radius:16px; background:#161a21; overscroll-behavior:contain;
+           -webkit-mask-image:linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image:linear-gradient(transparent, #000 30%, #000 70%, transparent); }
+  .wheel::-webkit-scrollbar { display:none; }
+  .wheel div { height:56px; line-height:56px; text-align:center; font-size:28px; scroll-snap-align:center; color:#9aa0a8; font-variant-numeric:tabular-nums; }
+  .wheel div.cur { color:var(--ink); font-size:32px; }
+  .wheel .pad { scroll-snap-align:none; }
+  #yw { width:170px; }
+  #band { position:absolute; left:50%; transform:translateX(-50%); top:112px; width:170px; height:56px; z-index:2; border-top:2px solid #3a404a; border-bottom:2px solid #3a404a; pointer-events:none; }
+  #pp { margin-left:auto; width:58px; height:58px; border-radius:50%; border:2px solid var(--ink); background:transparent; color:var(--ink); display:none; align-items:center; justify-content:center; padding:0; }
+  #pp.on { display:flex; }
+  #pp.paused { background:var(--green); border-color:var(--green); animation:glow 1.2s ease-in-out infinite alternate; }
+  @keyframes glow { from { transform:scale(1); } to { transform:scale(1.08); } }
+  #pp svg { width:24px; height:24px; fill:currentColor; }
+</style>
+</head>
+<body>
+<div id="me"><span id="who" style="display:flex;align-items:center;gap:10px"></span><button id="pp" aria-label="Pause"></button></div>
+<main>
+  <section class="panel" id="p-join">
+    <h1 class="serif">When: You Think About It</h1>
+    <input type="text" id="name" maxlength="16" placeholder="Your name" autocomplete="off" autocapitalize="words">
+    <div class="lab">Pick a character</div>
+    <div id="avgrid"></div>
+    <button class="btn" id="joinbtn" disabled>Join</button>
+    <div class="err" id="joinerr"></div>
+  </section>
+
+  <section class="panel" id="p-wait">
+    <div class="msg" id="waitmsg">Waiting for other players</div>
+    <div class="msg sub" id="waitsub"></div>
+    <button class="btn green" id="leadbtn" style="display:none"></button>
+  </section>
+
+  <section class="panel" id="p-guess">
+    <div class="q">When do you think this photo was taken?</div>
+    <div id="wheels"><div id="band"></div><div class="wheel" id="yw"></div></div>
+    <button class="btn" id="submit">Submit</button>
+  </section>
+</main>
+
+<script src="lib/supabase.js"></script>
+<script src="avatars.js"></script>
+<script src="common.js"></script>
+<script>
+'use strict';
+const { makeNet, YEAR_MIN, YEAR_MAX, uid, esc, MOCK, params } = WHEN;
+const $ = id => document.getElementById(id);
+const room = (params.get('r') || '').toUpperCase();
+const store = MOCK ? sessionStorage : localStorage;     // test tabs on one laptop each need their own player
+const PKEY = 'when-pid-' + room;
+let pid = store.getItem(PKEY); if (!pid) { pid = uid(); store.setItem(PKEY, pid); }
+
+let S = null, chosen = null, joining = false, joinTimer = null, curKey = null, submitted = false, submitTimer = null;
+function panel(id) { document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === id)); }
+function wait(msg, sub, leadLabel, leadCmd) {
+  $('waitmsg').textContent = msg; $('waitsub').textContent = sub || '';
+  const b = $('leadbtn');
+  if (leadLabel) { b.textContent = leadLabel; b.style.display = ''; b.onclick = () => { b.disabled = true; net.send({ t: 'cmd', pid, cmd: leadCmd }); setTimeout(() => b.disabled = false, 1500); }; }
+  else b.style.display = 'none';
+  panel('p-wait');
+}
+
+if (!room) { wait('Scan the code on the TV to join.'); throw new Error('no room'); }
+const net = makeNet(room, onMsg, 'phone');
+net.ready.then(() => net.send({ t: 'hello', pid }));
+wait('Connecting…');
+setTimeout(() => { if (!S) wait('Looking for the game…', MOCK ? 'Open test phones with the link on the laptop screen.' : 'Make sure the game is open on the laptop, then scan its code again.'); }, 5000);
+
+/* ---- join ---- */
+$('avgrid').innerHTML = AVATARS.map(a => '<button data-id="' + a.id + '" aria-label="' + a.name + '">' + avatarSVG(a.id) + '</button>').join('');
+$('avgrid').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  chosen = b.dataset.id; [...$('avgrid').children].forEach(x => x.classList.toggle('sel', x === b)); canJoin();
+});
+$('name').addEventListener('input', canJoin);
+function canJoin() { $('joinbtn').disabled = joining || !chosen || !$('name').value.trim(); $('joinerr').textContent = ''; }
+$('joinbtn').onclick = () => {
+  const name = $('name').value.trim(); if (!name || !chosen) return;
+  joining = true; canJoin();
+  const send = () => net.send({ t: 'join', pid, name, avatar: chosen });
+  send(); clearInterval(joinTimer); joinTimer = setInterval(send, 1500);
+};
+function stopJoining(err) { joining = false; clearInterval(joinTimer); if (err) $('joinerr').textContent = err; canJoin(); }
+
+/* ---- wheels ---- */
+const ROW = 56;
+function fillWheel(el, items) { el.innerHTML = '<div class="pad"></div><div class="pad"></div>' + items.map(t => '<div>' + t + '</div>').join('') + '<div class="pad"></div><div class="pad"></div>'; }
+const YEARS = []; for (let y = YEAR_MIN; y <= YEAR_MAX; y++) YEARS.push(y);
+fillWheel($('yw'), YEARS);
+function idx(el, n) { return Math.max(0, Math.min(n - 1, Math.round(el.scrollTop / ROW))); }
+function mark(el, n) { const i = idx(el, n); [...el.children].forEach((c, j) => c.classList.toggle('cur', j === i + 2)); return i; }
+function value() { return { y: YEAR_MIN + idx($('yw'), YEARS.length) }; }
+let draftT = null;
+$('yw').addEventListener('scroll', () => {
+  mark($('yw'), YEARS.length);
+  clearTimeout(draftT); draftT = setTimeout(sendDraft, 150);
+}, { passive: true });
+function sendDraft() { if (curKey && !submitted) net.send(Object.assign({ t: 'draft', pid, key: curKey }, value())); }
+function setWheel(y) { $('yw').scrollTop = (y - YEAR_MIN) * ROW; mark($('yw'), YEARS.length); }
+
+$('submit').onclick = () => {
+  if (!curKey || submitted) return;
+  submitted = true; const v = value(), k = curKey;
+  const send = () => net.send(Object.assign({ t: 'submit', pid, key: k }, v));
+  send(); clearInterval(submitTimer); submitTimer = setInterval(send, 1500);
+  wait('Waiting for other players');
+};
+const PAUSE_ICON = '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>';
+const PLAY_ICON = '<svg viewBox="0 0 24 24"><path d="M7 4 L20 12 L7 20 Z"/></svg>';
+$('pp').onclick = () => {
+  if (!S) return;
+  const cmd = S.paused ? 'play' : 'pause';
+  S.paused = !S.paused; drawPP();                      // flip right away; the TV's next state confirms it
+  net.send({ t: 'cmd', pid, cmd });
+};
+function drawPP() {
+  const show = S && S.leader === pid && !['lobby', 'setup'].includes(S.phase);
+  $('pp').classList.toggle('on', !!show);
+  if (!show) return;
+  $('pp').classList.toggle('paused', !!S.paused);
+  $('pp').innerHTML = S.paused ? PLAY_ICON : PAUSE_ICON;
+  $('pp').setAttribute('aria-label', S.paused ? 'Play' : 'Pause');
+}
+
+/* ---- the state from the TV decides every screen ---- */
+function onMsg(m) {
+  if (!m) return;
+  if (m.t === 'reject' && m.pid === pid) {
+    if (m.reason === 'taken') { chosen = null; [...$('avgrid').children].forEach(x => x.classList.remove('sel')); stopJoining('Someone just took that one. Pick another.'); }
+    else if (m.reason === 'full') stopJoining('The game is full.');
+    else if (m.reason === 'started') stopJoining('This game has already started.');
+    else stopJoining('Try again.');
+    return;
+  }
+  if (m.t !== 'state') return;
+  S = m; render();
+}
+function render() {
+  const me = S.players.find(p => p.id === pid), lead = S.leader === pid;
+  $('who').innerHTML = me ? '<div class="av">' + avatarSVG(me.avatar) + '</div>' + esc(me.name) : '';
+  drawPP();
+  if (!me) {
+    if (S.phase !== 'lobby') { stopJoining(); return wait('This game has already started.', 'Join the next one!'); }
+    [...$('avgrid').children].forEach(b => { const t = S.taken.includes(b.dataset.id); b.disabled = t; if (t && chosen === b.dataset.id) { chosen = null; b.classList.remove('sel'); canJoin(); } });
+    if (!$('p-join').classList.contains('on')) panel('p-join');
+    return;
+  }
+  if (joining) stopJoining();
+  if (S.phase !== 'guess') { clearInterval(submitTimer); }
+  switch (S.phase) {
+    case 'lobby': return wait('Waiting for other players', '', lead ? 'All players are in' : null, 'allin');
+    case 'countdown': return wait('Get ready…');
+    case 'guess': {
+      if (S.key !== curKey) {                              // a new photo: fresh random wheels
+        curKey = S.key; submitted = false; clearInterval(submitTimer);
+        panel('p-guess');
+        setWheel(YEAR_MIN + Math.floor(Math.random() * YEARS.length));
+        setTimeout(sendDraft, 50);
+      }
+      if (S.submitted.includes(pid)) { submitted = true; clearInterval(submitTimer); return wait('Waiting for other players'); }
+      if (submitted) return wait('Waiting for other players');
+      if (!$('p-guess').classList.contains('on')) panel('p-guess');
+      return;
+    }
+    case 'reveal': case 'board': return wait('Waiting for next photo', '', lead ? 'Next' : null, 'next');
+    case 'round': return wait('Waiting for next photo');
+    case 'drum': return wait('…');
+    case 'final': return wait('Thanks for playing!');
+  }
+}
+</script>
+</body>
+</html>

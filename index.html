@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>When: You Think About It</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0e1116; --ink:#f4efe6; --dim:#8c8f96; --red:#d94848; --green:#3fae6a; --gold:#e8c46a; --av-bg:#0e1116; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:#000; color:var(--ink); font-family:-apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; overflow:hidden; }
+  #stage.paused * { animation-play-state:paused !important; }
+  #stage { position:absolute; left:50%; top:50%; width:1920px; height:1080px; transform-origin:0 0; background:var(--bg); overflow:hidden; }
+  .scr { position:absolute; inset:0; display:none; }
+  .scr.on { display:block; }
+  .serif { font-family:"Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; }
+  #snow { position:absolute; inset:0; pointer-events:none; }
+  .avatar { width:100%; height:100%; display:block; }
+  button.big { font:inherit; font-size:28px; padding:18px 36px; border-radius:14px; border:2px solid var(--ink); background:transparent; color:var(--ink); cursor:pointer; }
+  button.big:hover { background:rgba(255,255,255,.08); }
+
+  /* setup */
+  #setup { padding:110px 160px; overflow:auto; }
+  #setup h1 { font-size:64px; font-weight:400; font-style:italic; margin:0 0 40px; }
+  #setup .row { display:flex; gap:24px; align-items:center; margin-bottom:30px; }
+  #setup .note { color:var(--dim); font-size:22px; }
+  #check { display:grid; grid-template-columns:repeat(3, 1fr); gap:26px; margin:30px 0; }
+  .col h3 { font-size:26px; font-weight:500; margin:0 0 6px; }
+  .col .ct { color:var(--dim); font-size:18px; margin-bottom:12px; }
+  .thumb { display:flex; gap:14px; align-items:center; margin-bottom:10px; font-size:20px; }
+  .thumb img { width:120px; height:80px; object-fit:cover; border-radius:6px; background:#222; }
+  .thumb .warn { color:var(--gold); font-size:16px; }
+
+  /* splash */
+  #title { position:absolute; top:90px; width:100%; text-align:center; font-size:112px; font-style:italic; font-weight:400; letter-spacing:.5px; }
+  #title .c { color:var(--red); }
+  #title small { display:block; font-size:40px; color:var(--dim); font-style:italic; margin-top:4px; }
+  #qrbox { position:absolute; left:170px; top:430px; width:420px; text-align:center; }
+  #qr { width:360px; height:360px; margin:0 auto; background:#fff; border-radius:18px; padding:14px; }
+  #qr svg { width:100%; height:100%; display:block; }
+  #qrurl { margin-top:18px; font-size:22px; color:var(--dim); word-break:break-all; }
+  #qrurl a { color:var(--dim); }
+  #slots { position:absolute; left:700px; top:440px; width:1060px; display:grid; grid-template-columns:repeat(4, 1fr); gap:34px 30px; }
+  .slot { text-align:center; }
+  .slot .face { width:180px; height:180px; margin:0 auto; border-radius:50%; border:3px dashed #3a3f48; padding:18px; transition:border-color .3s; }
+  .slot.full .face { border:3px solid #2a2f37; animation:pop .45s ease-out; }
+  .slot .nm { margin-top:12px; height:40px; font-size:30px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  @keyframes pop { 0% { transform:scale(.6); } 70% { transform:scale(1.08); } 100% { transform:scale(1); } }
+
+  /* countdown / round cards */
+  .center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  #cdnum { font-size:420px; font-weight:300; }
+  #rcard .r1 { font-size:150px; font-style:italic; }
+
+  /* photo + timer */
+  #photo { position:absolute; left:0; top:0; width:100%; height:950px; object-fit:contain; background:#000; transition:opacity .6s, filter .6s; }
+  #photo.dim { opacity:.28; filter:grayscale(.3); }
+  #cap { position:absolute; left:0; right:0; top:950px; height:130px; display:flex; align-items:center; justify-content:center; font-size:64px; letter-spacing:1px; transition:opacity .4s; }
+  #cap .blank { display:inline-block; width:190px; height:.8em; vertical-align:baseline; margin-bottom:-.12em; border-bottom:5px solid var(--gold); margin-left:18px; }
+  #play { background:#000; }
+  #pausepill { position:absolute; top:34px; left:50%; transform:translateX(-50%); z-index:50; display:none; align-items:center; gap:14px; padding:12px 28px; border-radius:40px; background:rgba(14,17,22,.85); font-size:30px; letter-spacing:2px; }
+  #pausepill.on { display:flex; }
+  #pausepill i { display:inline-block; width:9px; height:30px; background:var(--ink); border-radius:2px; margin-right:-6px; }
+  #timer { position:absolute; right:60px; bottom:46px; width:150px; text-align:center; }
+  #timer svg { width:110px; height:170px; }
+  #tsec { font-size:40px; font-variant-numeric:tabular-nums; text-shadow:0 2px 8px #000; }
+  #hurry { position:absolute; right:56px; bottom:300px; width:160px; text-align:center; font-size:32px; color:var(--gold); text-shadow:0 2px 8px #000; opacity:0; transition:opacity .3s; }
+  #hurry.on { opacity:1; animation:throb .5s ease-in-out infinite alternate; }
+  @keyframes throb { from { transform:scale(1); } to { transform:scale(1.08); } }
+  #inrow { position:absolute; left:50px; bottom:44px; display:flex; gap:12px; }
+  #inrow div { width:58px; height:58px; border-radius:50%; background:rgba(0,0,0,.55); padding:6px; opacity:.28; transition:opacity .25s, transform .25s; }
+  #inrow div.in { opacity:1; transform:scale(1.1); }
+
+  /* timeline */
+  #tl { position:absolute; left:110px; right:110px; top:560px; height:4px; background:var(--ink); border-radius:2px; }
+  .tick { position:absolute; top:-10px; width:2px; height:24px; background:var(--ink); }
+  .tick.minor { top:-5px; height:14px; width:1px; background:#9aa; }
+  .tlab { position:absolute; top:26px; transform:translateX(-50%); font-size:26px; color:#cfd2d6; font-variant-numeric:tabular-nums; }
+  .pm { position:absolute; bottom:0; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; }
+  .pm .card { display:flex; align-items:center; gap:10px; background:rgba(14,17,22,.88); border-radius:12px; padding:6px 14px 6px 8px; white-space:nowrap; font-size:28px; }
+  .pm .card .av { width:46px; height:46px; }
+  .pm .err { color:#cfd2d6; opacity:0; transition:opacity .4s; }
+  .pm .err.on { opacity:1; }
+  .pm .stem { width:2px; background:rgba(244,239,230,.5); }
+  .pm .dot { width:26px; height:26px; border-radius:50%; border:3px solid var(--bg); margin-bottom:-13px; }
+  .pm.fall { animation:fall .45s cubic-bezier(.3,1.4,.6,1) both; }
+  @keyframes fall { from { transform:translate(-50%, -700px); opacity:0; } to { transform:translate(-50%, 0); opacity:1; } }
+  #truth { position:absolute; top:-29px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; }
+  #truth .gdot { width:62px; height:62px; border-radius:50%; background:var(--green); border:5px solid var(--bg); }
+  #truth .glab { margin-top:44px; font-size:56px; color:#7fdc9f; font-weight:500; white-space:nowrap; text-shadow:0 2px 10px #000; }
+  #truth.fall { animation:gfall .5s cubic-bezier(.3,1.5,.6,1) both; }
+  @keyframes gfall { from { transform:translate(-50%, -800px); } to { transform:translate(-50%, 0); } }
+  .nextmsg { position:absolute; bottom:56px; width:100%; text-align:center; font-size:30px; color:var(--dim); opacity:0; transition:opacity .3s; }
+  .nextmsg.on { opacity:1; }
+
+  /* leaderboard */
+  #board .hd { position:absolute; top:110px; width:100%; text-align:center; font-size:72px; font-style:italic; }
+  #board .sub { position:absolute; top:205px; width:100%; text-align:center; font-size:30px; color:var(--dim); letter-spacing:4px; text-transform:uppercase; }
+  #brows { position:absolute; top:300px; left:560px; width:800px; }
+  .brow { display:flex; align-items:center; gap:22px; height:84px; font-size:44px; opacity:0; animation:rise .4s ease-out forwards; }
+  .brow .rk { width:44px; color:var(--dim); font-size:34px; text-align:right; }
+  .brow .av { width:68px; height:68px; }
+  .brow .sc { color:#cfd2d6; }
+  @keyframes rise { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:none; } }
+
+  /* drumroll + final */
+  #drum .dots span { display:inline-block; width:34px; height:34px; margin:0 18px; border-radius:50%; background:var(--ink); animation:bob .5s ease-in-out infinite alternate; }
+  #drum .dots span:nth-child(2) { animation-delay:.17s; } #drum .dots span:nth-child(3) { animation-delay:.34s; }
+  @keyframes bob { from { transform:translateY(0); opacity:.3; } to { transform:translateY(-30px); opacity:1; } }
+  #winners { position:absolute; top:150px; width:100%; display:flex; justify-content:center; gap:120px; }
+  .win { text-align:center; animation:pop .6s ease-out; }
+  .win .av { width:340px; height:340px; margin:0 auto; }
+  .win .nm { font-size:110px; font-style:italic; margin-top:10px; }
+  .win .sc { font-size:52px; color:var(--gold); margin-top:4px; }
+  #others { position:absolute; bottom:70px; width:100%; display:flex; justify-content:center; gap:60px; opacity:0; transition:opacity 1s 1.2s; }
+  #others.on { opacity:1; }
+  .oth { display:flex; align-items:center; gap:12px; font-size:30px; color:#cfd2d6; }
+  .oth .av { width:52px; height:52px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="snow" width="1920" height="1080"></canvas>
+  <div id="pausepill"><i></i><i style="margin-right:4px"></i>PAUSED</div>
+
+  <section class="scr on" id="setup">
+    <h1 class="serif">When: You Think About It</h1>
+    <div class="row">
+      <button class="big" id="pick">Choose photo folder</button>
+      <button class="big" id="sample" style="border-color:#555;color:#aaa">Try with sample photos</button>
+    </div>
+    <div class="note" id="setupnote">Pick the folder of photos. They stay on this laptop.</div>
+    <div id="check"></div>
+    <div class="row" id="gorow" style="display:none">
+      <button class="big" id="open">Open the lobby</button>
+      <span class="note">F = full screen &nbsp;·&nbsp; N = next &nbsp;·&nbsp; P or space = pause / play</span>
+    </div>
+  </section>
+
+  <section class="scr" id="splash">
+    <div id="title" class="serif">When<span class="c">:</span> You Think About It</div>
+    <div id="qrbox"><div id="qr"></div><div id="qrurl"></div></div>
+    <div id="slots"></div>
+  </section>
+
+  <section class="scr" id="countdown"><div class="center"><div id="cdnum">5</div></div></section>
+
+  <section class="scr" id="rcard"><div class="center"><div class="r1 serif" id="r1">Round 1</div></div></section>
+
+  <section class="scr" id="play">
+    <img id="photo" alt="">
+    <div id="cap" class="serif"></div>
+    <div id="inrow"></div>
+    <div id="hurry">Hurry up!</div>
+    <div id="timer">
+      <svg viewBox="0 0 110 170">
+        <defs>
+          <clipPath id="ctop"><path d="M14 14 H96 Q96 60 60 82 L50 82 Q14 60 14 14Z"/></clipPath>
+          <clipPath id="cbot"><path d="M50 88 L60 88 Q96 110 96 156 H14 Q14 110 50 88Z"/></clipPath>
+        </defs>
+        <rect id="sandTop" clip-path="url(#ctop)" x="0" y="14" width="110" height="70" fill="#e8c46a"/>
+        <rect id="sandBot" clip-path="url(#cbot)" x="0" y="156" width="110" height="0" fill="#e8c46a"/>
+        <line id="stream" x1="55" y1="82" x2="55" y2="154" stroke="#e8c46a" stroke-width="3" stroke-dasharray="4 6"/>
+        <path d="M14 14 Q14 60 50 85 Q14 110 14 156 M96 14 Q96 60 60 85 Q96 110 96 156" fill="none" stroke="#f4efe6" stroke-width="4" stroke-linecap="round"/>
+        <rect x="4" y="4" width="102" height="10" rx="4" fill="#9b6b3d"/><rect x="4" y="156" width="102" height="10" rx="4" fill="#9b6b3d"/>
+      </svg>
+      <div id="tsec">20s</div>
+    </div>
+    <div id="reveal" style="display:none">
+      <div id="tl"></div>
+      <div class="nextmsg" id="nextmsg"></div>
+    </div>
+  </section>
+
+  <section class="scr" id="board">
+    <div class="hd serif">Leaderboard</div>
+    <div class="sub" id="bsub"></div>
+    <div id="brows"></div>
+    <div class="nextmsg" id="bnext"></div>
+  </section>
+
+  <section class="scr" id="drum"><div class="center"><div class="dots"><span></span><span></span><span></span></div></div></section>
+
+  <section class="scr" id="final"><div id="winners"></div><div id="others"></div></section>
+</div>
+
+<input type="file" id="dirinput" webkitdirectory multiple style="display:none">
+<script src="lib/exifr.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="lib/supabase.js"></script>
+<script src="avatars.js"></script>
+<script src="common.js"></script>
+<script>
+'use strict';
+const { makeNet, SFX, uid, esc, MOCK } = WHEN;
+const MONTHS_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const yrs = n => n + (n === 1 ? ' year' : ' years');
+const $ = id => document.getElementById(id);
+const AV = id => AVATARS.find(a => a.id === id);
+const GUESS_SEC = 20, NEXT_SEC = 10;
+const LOG_NAME = 'when-log.json';
+
+/* ---------- stage scaling + full screen ---------- */
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  $('stage').style.transform = 'scale(' + s + ') translate(-50%, -50%)';
+}
+addEventListener('resize', fit); fit();
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (k === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+  if (k === 'n') hostNext();
+  if (k === 'p' || k === ' ') { e.preventDefault(); togglePause(); }
+});
+function show(id) { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); snowOn = ['splash', 'rcard', 'board', 'final', 'countdown', 'drum', 'setup'].includes(id); }
+
+/* ---------- snow ---------- */
+let snowOn = true;
+(function snow() {
+  const c = $('snow'), x = c.getContext('2d');
+  const flakes = Array.from({ length: 110 }, () => ({ x: Math.random() * 1920, y: Math.random() * 1080, r: 1 + Math.random() * 2.6, v: .3 + Math.random() * .8, w: Math.random() * 6.28 }));
+  (function f() {
+    x.clearRect(0, 0, 1920, 1080);
+    if (snowOn) {
+      x.fillStyle = 'rgba(255,255,255,.55)';
+      flakes.forEach(k => { k.y += k.v; k.w += .01; k.x += Math.sin(k.w) * .4; if (k.y > 1085) { k.y = -5; k.x = Math.random() * 1920; }
+        x.beginPath(); x.arc(k.x, k.y, k.r, 0, 6.28); x.fill(); });
+    }
+    requestAnimationFrame(f);
+  })();
+})();
+
+/* ---------- photos: read folder, dates, log, pick ---------- */
+let PHOTOS = [];   // {path, file, url, y, m, d, fromExif}
+let dirHandle = null, LOG = { played: {}, games: [] };
+const IMG = /\.(jpe?g|png|webp|gif|heic|heif|tiff?)$/i;
+
+async function dateOf(file) {
+  try {
+    const t = await exifr.parse(file, ['DateTimeOriginal', 'CreateDate', 'DateTimeDigitized']);
+    const d = t && (t.DateTimeOriginal || t.CreateDate || t.DateTimeDigitized);
+    if (d instanceof Date && !isNaN(d)) return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), fromExif: true };
+  } catch (e) {}
+  const d = new Date(file.lastModified);
+  return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), fromExif: false };
+}
+async function addFile(path, file) {
+  if (!IMG.test(file.name) || file.name.startsWith('.')) return;
+  const dt = await dateOf(file);
+  PHOTOS.push(Object.assign({ path, file, url: URL.createObjectURL(file), heic: /\.hei[cf]$/i.test(file.name) }, dt));
+}
+async function walk(handle, prefix) {
+  for await (const [name, h] of handle.entries()) {
+    if (h.kind === 'file') await addFile(prefix + name, await h.getFile());
+    else if (!name.startsWith('.')) await walk(h, prefix + name + '/');
+  }
+}
+async function loadFromHandle(h) {
+  dirHandle = h; PHOTOS = [];
+  await walk(h, '');
+  try { const f = await (await h.getFileHandle(LOG_NAME)).getFile(); LOG = JSON.parse(await f.text()); } catch (e) { LOG = { played: {}, games: [] }; }
+  LOG.played = LOG.played || {}; LOG.games = LOG.games || [];
+}
+async function loadFromInput(files) {
+  dirHandle = null; PHOTOS = [];
+  for (const f of files) await addFile(f.webkitRelativePath.split('/').slice(1).join('/'), f);
+  try { LOG = JSON.parse(localStorage.getItem('when-log')) || { played: {}, games: [] }; } catch (e) { LOG = { played: {}, games: [] }; }
+}
+async function saveLog() {
+  const txt = JSON.stringify(LOG, null, 1);
+  if (dirHandle) {
+    try { const fh = await dirHandle.getFileHandle(LOG_NAME, { create: true }); const w = await fh.createWritable(); await w.write(txt); await w.close(); return; } catch (e) { console.warn('log write failed', e); }
+  }
+  try { localStorage.setItem('when-log', txt); } catch (e) {}
+}
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function pick9() {
+  const fresh = shuffle(PHOTOS.filter(p => !LOG.played[p.path]));
+  const nine = fresh.length >= 9 ? fresh.slice(0, 9) : fresh.concat(shuffle(PHOTOS.filter(p => LOG.played[p.path])).slice(0, 9 - fresh.length));
+  return [0, 1, 2].map(i => ({ photos: nine.slice(i * 3, i * 3 + 3) }));
+}
+
+function makeSamples() {
+  PHOTOS = []; dirHandle = null;
+  for (let i = 0; i < 12; i++) {
+    const c = document.createElement('canvas'); c.width = 1600; c.height = 1067; const x = c.getContext('2d'), hue = i * 31;
+    x.fillStyle = 'hsl(' + hue + ',35%,30%)'; x.fillRect(0, 0, 1600, 1067);
+    for (let s = 0; s < 14; s++) { x.fillStyle = 'hsla(' + (hue + s * 25) + ',55%,' + (40 + s * 3) + '%,.6)'; x.beginPath(); x.arc(Math.random() * 1600, Math.random() * 1067, 60 + Math.random() * 220, 0, 6.28); x.fill(); }
+    x.fillStyle = 'rgba(255,255,255,.85)'; x.font = 'italic 90px Georgia'; x.fillText('Sample photo ' + (i + 1), 80, 160);
+    PHOTOS.push({ path: 'sample' + i + '.jpg', url: c.toDataURL('image/jpeg', .8), y: 1985 + Math.floor(Math.random() * 41), m: 12, d: 24 + (i % 2), fromExif: true });
+  }
+  try { LOG = JSON.parse(localStorage.getItem('when-log-sample')) || { played: {}, games: [] }; } catch (e) { LOG = { played: {}, games: [] }; }
+  LOG.sample = true;
+}
+
+let ROUNDS = null;
+const longDate = p => MONTHS_LONG[p.m - 1] + ' ' + p.d + ', ' + p.y;
+function renderCheck() {
+  const fresh = PHOTOS.filter(p => !LOG.played[p.path]).length;
+  if (PHOTOS.length < 9) {
+    $('check').innerHTML = ''; $('gorow').style.display = 'none';
+    $('setupnote').textContent = 'Found ' + PHOTOS.length + ' photos. The game needs at least 9.'; return;
+  }
+  ROUNDS = pick9();
+  $('check').innerHTML = ROUNDS.map((r, i) => '<div class="col"><h3>Round ' + (i + 1) + '</h3>' +
+    r.photos.map(p => '<div class="thumb"><img src="' + p.url + '"><div>' + longDate(p) + ' <span class="note" style="font-size:16px">' + esc(p.path.split('/').pop()) + '</span>' +
+      (p.fromExif ? '' : '<div class="warn">No date in file: used the file date</div>') + (p.heic ? '<div class="warn">HEIC may not display; export as JPEG</div>' : '') + '</div></div>').join('') + '</div>').join('');
+  $('gorow').style.display = 'flex';
+  $('setupnote').textContent = PHOTOS.length + ' photos, ' + fresh + ' not yet shown. These nine will be played; reload to re-pick.';
+}
+$('pick').onclick = async () => {
+  SFX.unlock();
+  if (window.showDirectoryPicker) {
+    try { await loadFromHandle(await showDirectoryPicker({ mode: 'readwrite', id: 'when-photos' })); renderCheck(); } catch (e) { if (e.name !== 'AbortError') alert(e.message); }
+  } else $('dirinput').click();
+};
+$('dirinput').onchange = async e => { await loadFromInput(e.target.files); renderCheck(); };
+$('sample').onclick = () => { SFX.unlock(); makeSamples(); renderCheck(); };
+$('open').onclick = () => { SFX.unlock(); openLobby(); };
+
+/* ---------- the game ---------- */
+const G = { room: null, phase: 'setup', players: [], seq: 0, r: 0, p: 0, guesses: {}, deadline: 0, everStarted: false, timers: [], paused: false, token: 0 };
+let net = null;
+/* Game clock: stands still while paused, so every timer and auto-advance freezes with it. */
+let pausedAt = null, pausedTotal = 0;
+const gnow = () => (pausedAt !== null ? pausedAt : performance.now()) - pausedTotal;
+const later = (f, ms) => { G.timers.push({ at: gnow() + ms, f }); };
+function clearTimers() { G.timers = []; G.cd = null; }
+setInterval(() => {
+  if (G.paused) return;
+  const t = gnow(), due = G.timers.filter(x => x.at <= t);
+  G.timers = G.timers.filter(x => x.at > t);
+  due.forEach(x => x.f());
+  if (G.cd) {
+    const left = Math.ceil((G.cd.end - t) / 1000);
+    if (left <= 5 && left > 0) { G.cd.el.textContent = G.cd.what + left + ' s'; G.cd.el.classList.add('on'); }
+    if (left <= 0) { G.cd = null; hostNext(); }
+  }
+}, 50);
+function setPaused(on) {
+  if (on === G.paused || G.phase === 'setup' || G.phase === 'lobby') return;
+  G.paused = on;
+  if (on) pausedAt = performance.now(); else { pausedTotal += performance.now() - pausedAt; pausedAt = null; }
+  $('pausepill').classList.toggle('on', on);
+  document.getElementById('stage').classList.toggle('paused', on);
+  broadcast();
+  if (!on && G.phase === 'guess' && G.players.every(p => G.guesses[p.id] && G.guesses[p.id].final)) endGuess();
+}
+function togglePause() { setPaused(!G.paused); }
+function leaderId() { return G.players[0] && G.players[0].id; }
+function photo() { return ROUNDS[G.r].photos[G.p]; }
+function key() { return G.r + '-' + G.p; }
+
+function publicState() {
+  return { t: 'state', seq: ++G.seq, phase: G.phase, leader: leaderId(), key: key(),
+    players: G.players.map(p => ({ id: p.id, name: p.name, avatar: p.avatar })),
+    taken: G.players.map(p => p.avatar),
+    submitted: Object.keys(G.guesses).filter(k => G.guesses[k].final),
+    paused: G.paused,
+    canNext: G.phase === 'reveal' || G.phase === 'board' };
+}
+function broadcast() { if (net) net.send(publicState()); }
+
+function openLobby() {
+  G.room = Array.from({ length: 4 }, () => 'BCDFGHJKLMNPQRSTVWXZ'[Math.floor(Math.random() * 20)]).join('');
+  net = makeNet(G.room, onMsg, 'host');
+  setInterval(broadcast, 1500);
+  const url = new URL('play.html?r=' + G.room + (MOCK ? '&mock=1' : ''), location.href).href;
+  const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+  $('qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+  $('qrurl').innerHTML = MOCK ? 'Test mode · <a href="#" id="testphone">open a test phone</a>' : esc(url.replace(/^https?:\/\//, ''));
+  if (MOCK) { let n = 0; $('testphone').onclick = e => { e.preventDefault(); window.open(url, 'phone' + (n++), 'width=400,height=820,left=' + (40 + n * 60) + ',top=' + (40 + n * 30)); }; }
+  G.phase = 'lobby'; renderSlots(); show('splash'); broadcast();
+}
+function renderSlots() {
+  $('slots').innerHTML = Array.from({ length: 8 }, (_, i) => {
+    const p = G.players[i];
+    return p ? '<div class="slot full"><div class="face">' + avatarSVG(p.avatar) + '</div><div class="nm">' + esc(p.name) + '</div></div>'
+             : '<div class="slot"><div class="face"></div><div class="nm"></div></div>';
+  }).join('');
+}
+
+function onMsg(m) {
+  if (!m || m.t === 'state') return;
+  const pl = G.players.find(p => p.id === m.pid);
+  if (m.t === 'join') {
+    if (pl) return broadcast();                                    // a resend: they're already in
+    const no = r => net.send({ t: 'reject', pid: m.pid, reason: r });
+    if (G.phase !== 'lobby') return no('started');
+    if (G.players.length >= 8) return no('full');
+    if (!AV(m.avatar)) return no('avatar');
+    if (G.players.some(p => p.avatar === m.avatar)) return no('taken');
+    const name = String(m.name || '').trim().slice(0, 16);
+    if (!name) return no('name');
+    G.players.push({ id: m.pid, name, avatar: m.avatar, score: 0 });
+    SFX.join(); renderSlots(); broadcast(); return;
+  }
+  if (m.t === 'hello') return broadcast();
+  if (!pl) return;
+  if ((m.t === 'draft' || m.t === 'submit') && G.phase === 'guess' && m.key === key()) {
+    const g = G.guesses[pl.id];
+    if (g && g.final) return broadcast();
+    G.guesses[pl.id] = { y: +m.y, final: m.t === 'submit' };
+    if (m.t === 'submit') { renderInRow(); broadcast(); if (!G.paused && G.players.every(p => G.guesses[p.id] && G.guesses[p.id].final)) endGuess(); }
+    return;
+  }
+  if (m.t === 'cmd' && pl.id === leaderId()) {
+    if (m.cmd === 'allin' && G.phase === 'lobby' && G.players.length >= 1) startCountdown();
+    else if (m.cmd === 'pause') setPaused(true);
+    else if (m.cmd === 'play') setPaused(false);
+    else if (m.cmd === 'next') hostNext();
+  }
+}
+
+function startCountdown() {
+  G.phase = 'countdown'; broadcast(); show('countdown');
+  ROUNDS.forEach(r => r.photos.forEach(p => { (LOG.played[p.path] = LOG.played[p.path] || []).push(new Date().toISOString()); }));
+  LOG.games.push({ at: new Date().toISOString(), players: G.players.map(p => p.name), photos: ROUNDS.map(r => r.photos.map(p => p.path)) });
+  if (LOG.sample) { try { localStorage.setItem('when-log-sample', JSON.stringify(LOG)); } catch (e) {} } else saveLog();
+  let n = 5; $('cdnum').textContent = n; SFX.beep();
+  const step = () => { n--; if (n > 0) { $('cdnum').textContent = n; SFX.beep(); later(step, 1000); } else { SFX.go(); roundCard(0); } };
+  later(step, 1000);
+}
+function roundCard(r) {
+  clearTimers(); G.r = r; G.p = 0; G.phase = 'round'; broadcast();
+  $('r1').textContent = 'Round ' + (r + 1);
+  show('rcard'); SFX.bells();
+  later(() => startGuess(), 3000);
+}
+
+/* ---- guessing ---- */
+function renderInRow() {
+  $('inrow').innerHTML = G.players.map(p => '<div class="' + (G.guesses[p.id] && G.guesses[p.id].final ? 'in' : '') + '">' + avatarSVG(p.avatar) + '</div>').join('');
+}
+function setSand(frac) {          // frac = fraction of time left, 1 → 0
+  $('sandTop').setAttribute('y', 14 + 70 * (1 - frac)); $('sandTop').setAttribute('height', 70 * frac);
+  const h = 66 * (1 - frac); $('sandBot').setAttribute('y', 156 - h); $('sandBot').setAttribute('height', h);
+}
+function startGuess() {
+  clearTimers(); G.phase = 'guess'; G.guesses = {};
+  const ph = photo();
+  $('photo').src = ph.url; $('photo').classList.remove('dim');
+  $('cap').innerHTML = MONTHS_LONG[ph.m - 1] + ' ' + ph.d + ',<span class="blank"></span>'; $('cap').style.opacity = 1;
+  $('reveal').style.display = 'none'; $('timer').style.display = ''; $('inrow').style.display = 'flex';
+  $('hurry').classList.remove('on'); $('tsec').textContent = GUESS_SEC + 's'; setSand(1);
+  $('stream').style.display = 'none';
+  renderInRow(); show('play');
+  if (!G.everStarted) { G.everStarted = true; setPaused(true); }   // the first photo waits for the leader's play
+  broadcast();
+  runTimer();
+}
+function runTimer() {
+  G.deadline = gnow() + GUESS_SEC * 1000;
+  const tok = ++G.token; let lastSec = GUESS_SEC, dash = 0;
+  const frame = () => {
+    if (G.phase !== 'guess' || tok !== G.token) return;
+    const left = Math.max(0, G.deadline - gnow());
+    setSand(left / (GUESS_SEC * 1000));
+    $('stream').style.display = G.paused ? 'none' : '';
+    if (!G.paused) { dash -= 1.2; $('stream').setAttribute('stroke-dashoffset', dash); }
+    const s = Math.ceil(left / 1000);
+    if (s !== lastSec) { lastSec = s; $('tsec').textContent = s + 's'; if (s <= 5 && s > 0) { SFX.tick(); $('hurry').classList.add('on'); } }
+    if (left <= 0) return endGuess();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+/* ---- reveal ---- */
+function endGuess() {
+  if (G.phase !== 'guess') return;
+  G.phase = 'reveal'; clearTimers(); broadcast();
+  const ph = photo(), truth = ph.y;
+  const rows = G.players.map(p => { const g = G.guesses[p.id]; return { p, g, at: g ? g.y : null }; });
+  const worst = Math.max(0, ...rows.filter(r => r.at !== null).map(r => Math.abs(r.at - truth)));
+  rows.forEach(r => { r.err = r.at === null ? worst : Math.abs(r.at - truth); if (r.at === null) r.at = truth - worst; r.p.score += r.err; });
+  $('photo').classList.add('dim'); $('cap').style.opacity = 0; $('timer').style.display = 'none'; $('inrow').style.display = 'none'; $('hurry').classList.remove('on');
+  $('reveal').style.display = ''; $('nextmsg').classList.remove('on');
+  drawTimeline(rows, truth, ph);
+  SFX.whoosh();
+  const n = rows.length, stagger = n > 1 ? 550 / (n - 1) : 0;
+  document.querySelectorAll('.pm').forEach((el, i) => { el.style.animationDelay = (i * stagger) + 'ms'; el.classList.add('fall'); later(SFX.plop, i * stagger + 380); });
+  later(() => { const t = $('truth'); t.style.visibility = 'visible'; t.classList.add('fall'); }, 2000);
+  later(() => { SFX.chime(); document.querySelectorAll('.pm .err').forEach(e => e.classList.add('on')); }, 2450);
+  const lastInRound = G.p === 2, lastOfAll = lastInRound && G.r === 2;
+  const what = lastOfAll ? 'Final results in ' : lastInRound ? 'Leaderboard in ' : 'Next photo will show in ';
+  countdownTo($('nextmsg'), what, 2500 + NEXT_SEC * 1000);
+}
+function countdownTo(el, what, totalMs) { G.cd = { el, what, end: gnow() + totalMs }; }
+function drawTimeline(rows, truth, ph) {
+  const tl = $('tl'); tl.innerHTML = '';
+  const all = rows.map(r => r.at).concat(truth);
+  const lo = Math.min(...all) - 5, hi = Math.max(...all) + 5;
+  const W = 1700, X = v => (v - lo) / (hi - lo) * W;
+  const years = hi - lo, step = [1, 2, 5, 10, 20, 25].find(s => years / s <= 12) || 50;
+  for (let y = lo; y <= hi; y++) {
+    const major = y % step === 0;
+    if (!major && years > 60) continue;
+    tl.insertAdjacentHTML('beforeend', '<div class="tick' + (major ? '' : ' minor') + '" style="left:' + X(y) + 'px"></div>' +
+      (major ? '<div class="tlab" style="left:' + X(y) + 'px">' + y + '</div>' : ''));
+  }
+  rows.forEach(r => {
+    r.x = X(r.at);
+    tl.insertAdjacentHTML('beforeend', '<div class="pm" style="left:' + r.x + 'px">' +
+      '<div class="card"><div class="av">' + avatarSVG(r.p.avatar) + '</div>' + esc(r.p.name) + ' <span class="err">(±' + r.err + ' yr)</span></div>' +
+      '<div class="stem"></div><div class="dot" style="background:' + AV(r.p.avatar).color + '"></div></div>');
+    r.el = tl.lastElementChild;
+  });
+  /* measure each card, keep it on screen, and stack cards in lanes so none overlap */
+  const L = -80, R = W + 80, lanes = [];
+  rows.slice().sort((a, b) => a.x - b.x).forEach(r => {
+    const card = r.el.querySelector('.card'), w = card.offsetWidth;
+    const left = Math.max(L, Math.min(R - w, r.x - w / 2));
+    card.style.transform = 'translateX(' + (left - (r.x - w / 2)) + 'px)';
+    let lane = 0; while (lanes[lane] !== undefined && lanes[lane] > left - 14) lane++;
+    lanes[lane] = left + w;
+    r.el.querySelector('.stem').style.height = (40 + lane * 70) + 'px';
+  });
+  tl.insertAdjacentHTML('beforeend', '<div id="truth" style="left:' + X(truth) + 'px;visibility:hidden"><div class="gdot"></div><div class="glab">' + longDate(ph) + '</div></div>');
+  const gl = tl.querySelector('.glab'), gw = gl.offsetWidth, gx = X(truth);
+  gl.style.transform = 'translateX(' + (Math.max(L, Math.min(R - gw, gx - gw / 2)) - (gx - gw / 2)) + 'px)';
+}
+
+/* ---- advancing ---- */
+function hostNext() {
+  if (G.phase === 'reveal') {
+    clearTimers();
+    if (G.p < 2) { G.p++; startGuess(); }
+    else if (G.r < 2) showBoard();
+    else drumroll();
+  } else if (G.phase === 'board') { clearTimers(); roundCard(G.r + 1); }
+}
+function showBoard() {
+  G.phase = 'board'; broadcast();
+  $('bsub').textContent = 'After round ' + (G.r + 1);
+  const list = G.players.slice().sort((a, b) => a.score - b.score);
+  let rank = 0;
+  $('brows').innerHTML = list.map((p, i) => {
+    if (i === 0 || p.score !== list[i - 1].score) rank = i + 1;
+    return '<div class="brow" style="animation-delay:' + (i * 120) + 'ms"><div class="rk">' + rank + '</div><div class="av">' + avatarSVG(p.avatar) + '</div><div>' + esc(p.name) + ' <span class="sc">(' + yrs(p.score) + ')</span></div></div>';
+  }).join('');
+  show('board'); SFX.bells(); $('bnext').classList.remove('on');
+  countdownTo($('bnext'), 'Round ' + (G.r + 2) + ' in ', NEXT_SEC * 1000);
+}
+function drumroll() {
+  G.phase = 'drum'; broadcast(); show('drum'); SFX.drumroll(3.6);
+  later(finale, 3700);
+}
+function finale() {
+  G.phase = 'final'; broadcast(); SFX.cymbal(); SFX.chime();
+  const best = Math.min(...G.players.map(p => p.score));
+  const wins = G.players.filter(p => p.score === best), rest = shuffle(G.players.filter(p => p.score !== best));
+  $('winners').innerHTML = wins.map(p => '<div class="win"><div class="av">' + avatarSVG(p.avatar, { stroke: 2.5 }) + '</div><div class="nm serif">' + esc(p.name) + '</div><div class="sc">' + yrs(p.score) + '</div></div>').join('');
+  $('others').innerHTML = rest.map(p => '<div class="oth"><div class="av">' + avatarSVG(p.avatar) + '</div>' + esc(p.name) + ' (' + yrs(p.score) + ')</div>').join('');
+  $('others').classList.remove('on'); show('final'); requestAnimationFrame(() => $('others').classList.add('on'));
+}
+</script>
+</body>
+</html>
