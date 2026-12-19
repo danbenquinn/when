@@ -34,10 +34,10 @@
   #title { position:absolute; top:90px; width:100%; text-align:center; font-size:112px; font-style:italic; font-weight:400; letter-spacing:.5px; }
   #title .c { color:var(--red); }
   #title small { display:block; font-size:40px; color:var(--dim); font-style:italic; margin-top:4px; }
-  #qrbox { position:absolute; left:170px; top:430px; width:420px; text-align:center; }
+  #qrbox { position:absolute; left:110px; top:430px; width:540px; text-align:center; }
   #qr { width:360px; height:360px; margin:0 auto; background:#fff; border-radius:18px; padding:14px; }
   #qr svg { width:100%; height:100%; display:block; }
-  #qrurl { margin-top:18px; font-size:22px; color:var(--dim); word-break:break-all; }
+  #qrurl { margin-top:18px; font-size:21px; color:var(--dim); white-space:nowrap; }
   #qrurl a { color:var(--dim); }
   #slots { position:absolute; left:700px; top:440px; width:1060px; display:grid; grid-template-columns:repeat(4, 1fr); gap:34px 30px; }
   .slot { text-align:center; }
@@ -127,13 +127,14 @@
     <h1 class="serif">When: You Think About It</h1>
     <div class="row">
       <button class="big" id="pick">Choose photo folder</button>
-      <button class="big" id="sample" style="border-color:#555;color:#aaa">Try with sample photos</button>
     </div>
     <div class="note" id="setupnote">Pick the folder of photos. They stay on this laptop.</div>
     <div id="check"></div>
+    <div id="ver" style="position:absolute;right:40px;bottom:30px;color:#555;font-size:16px">version 2026-12-19 11:40</div>
     <div class="row" id="gorow" style="display:none">
+      <button class="big" id="reshuffle" style="border-color:#555;color:#ccc">Reshuffle</button>
       <button class="big" id="open">Open the lobby</button>
-      <span class="note">F = full screen &nbsp;·&nbsp; N = next &nbsp;·&nbsp; P or space = pause / play</span>
+      <span class="note">F = full screen &nbsp;·&nbsp; N = skip ahead</span>
     </div>
   </section>
 
@@ -211,7 +212,6 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
   if (k === 'n') hostNext();
-  if (k === 'p' || k === ' ') { e.preventDefault(); togglePause(); }
 });
 function show(id) { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); snowOn = ['splash', 'rcard', 'board', 'final', 'countdown', 'drum', 'setup'].includes(id); }
 
@@ -275,9 +275,10 @@ async function saveLog() {
   try { localStorage.setItem('when-log', txt); } catch (e) {}
 }
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-function pick9() {
-  const fresh = shuffle(PHOTOS.filter(p => !LOG.played[p.path]));
-  const nine = fresh.length >= 9 ? fresh.slice(0, 9) : fresh.concat(shuffle(PHOTOS.filter(p => LOG.played[p.path])).slice(0, 9 - fresh.length));
+function pick9(avoid) {           // unplayed photos first; on a reshuffle, ones not just shown come before those that were
+  avoid = avoid || new Set();
+  const fresh = PHOTOS.filter(p => !LOG.played[p.path]), played = PHOTOS.filter(p => LOG.played[p.path]);
+  const nine = shuffle(fresh.filter(p => !avoid.has(p.path))).concat(shuffle(fresh.filter(p => avoid.has(p.path))), shuffle(played)).slice(0, 9);
   return [0, 1, 2].map(i => ({ photos: nine.slice(i * 3, i * 3 + 3) }));
 }
 
@@ -302,12 +303,12 @@ function renderCheck() {
     $('check').innerHTML = ''; $('gorow').style.display = 'none';
     $('setupnote').textContent = 'Found ' + PHOTOS.length + ' photos. The game needs at least 9.'; return;
   }
-  ROUNDS = pick9();
+  ROUNDS = pick9(ROUNDS ? new Set(ROUNDS.flatMap(r => r.photos.map(p => p.path))) : null);
   $('check').innerHTML = ROUNDS.map((r, i) => '<div class="col"><h3>Round ' + (i + 1) + '</h3>' +
     r.photos.map(p => '<div class="thumb"><img src="' + p.url + '"><div>' + longDate(p) + ' <span class="note" style="font-size:16px">' + esc(p.path.split('/').pop()) + '</span>' +
       (p.fromExif ? '' : '<div class="warn">No date in file: used the file date</div>') + (p.heic ? '<div class="warn">HEIC may not display; export as JPEG</div>' : '') + '</div></div>').join('') + '</div>').join('');
   $('gorow').style.display = 'flex';
-  $('setupnote').textContent = PHOTOS.length + ' photos, ' + fresh + ' not yet shown. These nine will be played; reload to re-pick.';
+  $('setupnote').textContent = PHOTOS.length + ' photos, ' + fresh + ' not yet shown. Reshuffle for a different nine.';
 }
 $('pick').onclick = async () => {
   SFX.unlock();
@@ -316,7 +317,8 @@ $('pick').onclick = async () => {
   } else $('dirinput').click();
 };
 $('dirinput').onchange = async e => { await loadFromInput(e.target.files); renderCheck(); };
-$('sample').onclick = () => { SFX.unlock(); makeSamples(); renderCheck(); };
+$('reshuffle').onclick = () => renderCheck();
+window.useSamples = () => { makeSamples(); ROUNDS = null; renderCheck(); };   // for testing without photos: run useSamples() in the console
 $('open').onclick = () => { SFX.unlock(); openLobby(); };
 
 /* ---------- the game ---------- */
