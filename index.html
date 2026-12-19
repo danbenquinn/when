@@ -130,7 +130,7 @@
     </div>
     <div class="note" id="setupnote">Pick the folder of photos. They stay on this laptop.</div>
     <div id="check"></div>
-    <div id="ver" style="position:absolute;right:40px;bottom:30px;color:#555;font-size:16px">version 2026-12-19 11:43</div>
+    <div id="ver" style="position:absolute;right:40px;bottom:30px;color:#555;font-size:16px">version 2026-12-19 11:48</div>
     <div class="row" id="gorow" style="display:none">
       <button class="big" id="reshuffle" style="border-color:#555;color:#ccc">Reshuffle</button>
       <button class="big" id="open">Open the lobby</button>
@@ -196,7 +196,7 @@
 'use strict';
 const { makeNet, SFX, uid, esc, MOCK } = WHEN;
 const MONTHS_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-const yrs = n => n + (n === 1 ? ' year' : ' years');
+const avg = p => '±' + (p.score / Math.max(1, G.shown)).toFixed(1) + ' years';   // average miss per photo so far
 const $ = id => document.getElementById(id);
 const AV = id => AVATARS.find(a => a.id === id);
 const GUESS_SEC = 30, NEXT_SEC = 10;
@@ -487,6 +487,7 @@ function endGuess() {
   const rows = G.players.map(p => { const g = G.guesses[p.id]; return { p, g, at: g ? g.y : null }; });
   const worst = Math.max(0, ...rows.filter(r => r.at !== null).map(r => Math.abs(r.at - truth)));
   rows.forEach(r => { r.err = r.at === null ? worst : Math.abs(r.at - truth); if (r.at === null) r.at = truth - worst; r.p.score += r.err; });
+  G.shown = (G.shown || 0) + 1;
   $('photo').classList.add('dim'); $('cap').style.opacity = 0; $('timer').style.display = 'none'; $('inrow').style.display = 'none'; $('hurry').classList.remove('on');
   $('reveal').style.display = ''; $('nextmsg').classList.remove('on');
   drawTimeline(rows, truth, ph);
@@ -553,7 +554,7 @@ function showBoard() {
   let rank = 0;
   $('brows').innerHTML = list.map((p, i) => {
     if (i === 0 || p.score !== list[i - 1].score) rank = i + 1;
-    return '<div class="brow" style="animation-delay:' + (i * 120) + 'ms"><div class="rk">' + rank + '</div><div class="av">' + avatarSVG(p.avatar) + '</div><div>' + esc(p.name) + ' <span class="sc">(' + yrs(p.score) + ')</span></div></div>';
+    return '<div class="brow" style="animation-delay:' + (i * 120) + 'ms"><div class="rk">' + rank + '</div><div class="av">' + avatarSVG(p.avatar) + '</div><div>' + esc(p.name) + ' <span class="sc">(avg ' + avg(p) + ')</span></div></div>';
   }).join('');
   show('board'); SFX.bells(); $('bnext').classList.remove('on');
   countdownTo($('bnext'), 'Round ' + (G.r + 2) + ' in ', NEXT_SEC * 1000);
@@ -566,8 +567,8 @@ function finale() {
   G.phase = 'final'; broadcast(); SFX.cymbal(); SFX.chime();
   const best = Math.min(...G.players.map(p => p.score));
   const wins = G.players.filter(p => p.score === best), rest = shuffle(G.players.filter(p => p.score !== best));
-  $('winners').innerHTML = wins.map(p => '<div class="win"><div class="av">' + avatarSVG(p.avatar, { stroke: 2.5 }) + '</div><div class="nm serif">' + esc(p.name) + '</div><div class="sc">' + yrs(p.score) + '</div></div>').join('');
-  $('others').innerHTML = rest.map(p => '<div class="oth"><div class="av">' + avatarSVG(p.avatar) + '</div>' + esc(p.name) + ' (' + yrs(p.score) + ')</div>').join('');
+  $('winners').innerHTML = wins.map(p => '<div class="win"><div class="av">' + avatarSVG(p.avatar, { stroke: 2.5 }) + '</div><div class="nm serif">' + esc(p.name) + '</div><div class="sc">Average: ' + avg(p) + '</div></div>').join('');
+  $('others').innerHTML = rest.map(p => '<div class="oth"><div class="av">' + avatarSVG(p.avatar) + '</div>' + esc(p.name) + ' (avg ' + avg(p) + ')</div>').join('');
   $('others').classList.remove('on'); show('final'); requestAnimationFrame(() => $('others').classList.add('on'));
 }
 </script>
