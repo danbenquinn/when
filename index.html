@@ -29,6 +29,11 @@
   .thumb { display:flex; gap:14px; align-items:center; margin-bottom:10px; font-size:20px; }
   .thumb img { width:210px; height:140px; object-fit:cover; border-radius:6px; background:#222; }
   .thumb .warn { color:var(--gold); font-size:16px; }
+  .thumb .pic { position:relative; cursor:pointer; border-radius:8px; }
+  .thumb .pic::after { content:'Swap'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; border-radius:6px;
+    background:rgba(0,0,0,.55); color:#fff; font-size:22px; letter-spacing:1px; opacity:0; transition:opacity .15s; }
+  .thumb .pic:hover::after { opacity:1; }
+  .thumb img.fresh { animation:pop .4s ease-out; }
 
   /* splash */
   #title { position:absolute; top:90px; width:100%; text-align:center; font-size:112px; font-style:italic; font-weight:400; letter-spacing:.5px; }
@@ -130,7 +135,7 @@
     </div>
     <div class="note" id="setupnote">Pick the folder of photos. They stay on this laptop.</div>
     <div id="check"></div>
-    <div id="ver" style="position:absolute;right:40px;bottom:30px;color:#555;font-size:16px">version 2026-12-19 11:48</div>
+    <div id="ver" style="position:absolute;right:40px;bottom:30px;color:#555;font-size:16px">version 2026-12-25 13:40</div>
     <div class="row" id="gorow" style="display:none">
       <button class="big" id="reshuffle" style="border-color:#555;color:#ccc">Reshuffle</button>
       <button class="big" id="open">Open the lobby</button>
@@ -298,21 +303,39 @@ function makeSamples() {
 
 let ROUNDS = null;
 const longDate = p => MONTHS_LONG[p.m - 1] + ' ' + p.d + ', ' + p.y;
+let rejected = new Set();         // photos swapped out on this setup screen, so swaps don't bring them right back
 function renderCheck() {
-  const fresh = PHOTOS.filter(p => !LOG.played[p.path]).length;
   if (PHOTOS.length < 9) {
     $('check').innerHTML = ''; $('gorow').style.display = 'none';
     $('setupnote').textContent = 'Found ' + PHOTOS.length + ' photos. The game needs at least 9.'; return;
   }
   ROUNDS = pick9(ROUNDS ? new Set(ROUNDS.flatMap(r => r.photos.map(p => p.path))) : null);
+  rejected = new Set();
+  drawThumbs();
+}
+function drawThumbs(fresh) {
+  const unplayed = PHOTOS.filter(p => !LOG.played[p.path]).length;
   $('check').innerHTML = ROUNDS.map((r, i) => '<div class="col"><h3>Round ' + (i + 1) + '</h3>' +
-    r.photos.map(p => '<div class="thumb"><img src="' + p.url + '"><div>' +
+    r.photos.map((p, j) => '<div class="thumb"><div class="pic" data-r="' + i + '" data-j="' + j + '" title="Swap this photo"><img src="' + p.url + '"' + (fresh === p ? ' class="fresh"' : '') + '></div><div>' +
       (p.fromExif ? '' : '<div class="warn">No date in file: used the file date</div>') + (p.heic ? '<div class="warn">HEIC may not display; export as JPEG</div>' : '') + '</div></div>').join('') + '</div>').join('');
   $('gorow').style.display = 'flex';
-  $('purge').style.display = fresh < PHOTOS.length ? '' : 'none';
+  $('purge').style.display = unplayed < PHOTOS.length ? '' : 'none';
   $('purge').textContent = 'Clear play history'; purgeArmed = false;
-  $('setupnote').textContent = PHOTOS.length + ' photos, ' + fresh + ' not yet shown. Reshuffle for a different nine.';
+  $('setupnote').textContent = PHOTOS.length + ' photos, ' + unplayed + ' not yet shown. Click a photo to swap it, or reshuffle all nine.';
 }
+/* Swap one photo: unplayed ones you haven't swapped out first, then played ones, never one already in the nine. */
+function swapOne(r, j) {
+  const inSet = new Set(ROUNDS.flatMap(x => x.photos.map(p => p.path)));
+  const pool = PHOTOS.filter(p => !inSet.has(p.path));
+  if (!pool.length) return;
+  rejected.add(ROUNDS[r].photos[j].path);
+  const tiers = [p => !LOG.played[p.path] && !rejected.has(p.path), p => !rejected.has(p.path), p => !LOG.played[p.path], () => true];
+  let choice = null;
+  for (const t of tiers) { const c = pool.filter(t); if (c.length) { choice = c[Math.floor(Math.random() * c.length)]; break; } }
+  ROUNDS[r].photos[j] = choice;
+  drawThumbs(choice);
+}
+$('check').addEventListener('click', e => { const t = e.target.closest('.pic'); if (t) swapOne(+t.dataset.r, +t.dataset.j); });
 $('pick').onclick = async () => {
   SFX.unlock();
   if (window.showDirectoryPicker) {
